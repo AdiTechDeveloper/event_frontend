@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Outfit", "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  /* Page background */
+  --color-canvas: #f7f7fb;
+  --color-mist: #efedfb;
+
+  /* Text and neutral greys with a soft blue tint */
+  --color-ink-50: #f5f6fa;
+  --color-ink-100: #e8eaf2;
+  --color-ink-200: #d3d7e4;
+  --color-ink-300: #a9afc4;
+  --color-ink-400: #7e859e;
+  --color-ink-500: #5d6480;
+  --color-ink-600: #474d67;
+  --color-ink-700: #363b53;
+  --color-ink-800: #262a40;
+  --color-ink-900: #1b1e30;
+  --color-ink-950: #12141f;
+
+  /* Main pastel accent: soft lavender */
+  --color-brand-50: #f6f4ff;
+  --color-brand-100: #ece8ff;
+  --color-brand-200: #dcd4fe;
+  --color-brand-300: #c3b5fc;
+  --color-brand-400: #a590f6;
+  --color-brand-500: #8a70ee;
+  --color-brand-600: #7258dd;
+  --color-brand-700: #5c45bd;
+
+  /* Extra pastel tones for cards and highlights */
+  --color-peach-50: #fff5ef;
+  --color-peach-100: #ffe8db;
+  --color-peach-500: #f08a5d;
+  --color-mint-50: #effaf5;
+  --color-mint-100: #d8f3e6;
+  --color-mint-500: #2fb383;
+  --color-sky2-50: #eff7ff;
+  --color-sky2-100: #dbeeff;
+  --color-sky2-500: #3b8fe0;
+
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  --animate-scale-in: scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-up: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pop: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes scale-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: scale(1); }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink-900 antialiased;
+  }
+
+  h1, h2, h3 {
+    @apply text-ink-900;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-ink-900;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-3xl border border-ink-100/80 bg-white shadow-[0_1px_2px_rgba(27,30,48,0.03),0_10px_30px_-16px_rgba(114,88,221,0.18)];
+  }
+
+  .heading-display {
+    @apply font-display font-semibold tracking-tight;
+  }
+
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[0.16em] text-brand-600;
+  }
+
+  .gold-rule {
+    @apply h-1 w-14 rounded-full bg-gradient-to-r from-brand-400 via-pink-300 to-sky-300;
+  }
+
+  /* Soft pastel band used at the top of cards and passes */
+  .pastel-band {
+    @apply bg-gradient-to-br from-brand-100 via-[#f3eefe] to-pink-50;
+  }
+
+  /* Soft pastel page hero */
+  .pastel-hero {
+    background:
+      radial-gradient(40rem 24rem at 10% 0%, rgba(195, 181, 252, 0.45), transparent 60%),
+      radial-gradient(36rem 22rem at 90% 10%, rgba(186, 230, 253, 0.55), transparent 60%),
+      radial-gradient(30rem 20rem at 70% 100%, rgba(252, 207, 232, 0.45), transparent 60%),
+      #f9f8ff;
+  }
+
+  .table-head {
+    @apply px-5 py-3.5 text-left text-xs font-bold uppercase tracking-wider text-ink-400;
+  }
+
+  .table-cell {
+    @apply px-5 py-4 align-middle text-sm text-ink-700;
+  }
+}
+
+/* html5-qrcode adds its own video element, make it fill the scanner box */
+#qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  border-radius: 1.5rem;
+}
+
+#qr-reader {
+  border: none !important;
+}
+
+#qr-reader img[alt="Info icon"],
+#qr-reader__dashboard_section_csr span {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Event themes. The wrapper gets data-event-theme and CSS variables   */
+/* from src/lib/theme.js. These rules stay outside @layer on purpose,  */
+/* so they win over the utility classes.                               */
+/* ------------------------------------------------------------------ */
+
+[data-event-theme] .font-display,
+[data-event-theme] .heading-display {
+  font-weight: var(--heading-weight, 600);
+}
+
+[data-event-theme][data-heading-case="upper"] .font-display,
+[data-event-theme][data-heading-case="upper"] .heading-display {
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+[data-event-theme] .card {
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 32px -18px color-mix(in srgb, var(--color-ink-900) 22%, transparent);
+}
+
+[data-event-theme] .pastel-band {
+  background: linear-gradient(135deg, var(--color-brand-50), var(--color-canvas));
+}
+
+/* The open ring used in event banners without a banner image */
+.event-ring {
+  border-radius: 9999px;
+  border-style: solid;
+  border-color: currentColor;
+  border-top-color: transparent;
+  transform: rotate(45deg);
+}
