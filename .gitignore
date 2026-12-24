@@ -1,0 +1,17 @@
+# Installed packages: npm install brings them back
+node_modules
+
+# Local settings that must stay on this computer
+.env
+.env.local
+.env.*.local
+
+# Editor and system files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
