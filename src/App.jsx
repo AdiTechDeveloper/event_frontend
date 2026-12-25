@@ -1,3 +1,4 @@
+import { BrowserRouter } from 'react-router-dom';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAttendee, RequirePermission, RequireStaff, RequireSuperAdmin } from './components/Guards';
 import PublicLayout from './layouts/PublicLayout';
@@ -28,12 +29,17 @@ import Branding from './pages/admin/Branding';
 
 import Scanner from './pages/scanner/Scanner';
 
+// While set, the public home page and event list send visitors to this page instead
+const HOME_REDIRECT = import.meta.env.VITE_HOME_REDIRECT;
+
 export default function App() {
   return (
     <Routes>
       {/* Public site and attendee portal */}
       <Route element={<PublicLayout />}>
-        <Route index element={<EventsList />} />
+        {/* <Route index element={<EventsList />} /> */}
+                <Route index element={HOME_REDIRECT ? <Navigate to={HOME_REDIRECT} replace /> : <EventsList />} />
+        <Route path="events" element={HOME_REDIRECT ? <Navigate to={HOME_REDIRECT} replace /> : <EventsList />} />
         <Route path="events/:slug" element={<EventPage />} />
         <Route path="ticket/:token" element={<TicketPage />} />
         <Route path="my/login" element={<AttendeeLogin />} />
