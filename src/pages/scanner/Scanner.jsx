@@ -19,7 +19,6 @@ import { scannerApi } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import { asList } from '../../lib/normalize';
 import { isHumanMessage } from '../../lib/errors';
-import { formatTime } from '../../lib/format';
 import { Button, Input, Modal, cx } from '../../components/ui';
 
 const READER_ID = 'qr-reader';
@@ -83,6 +82,7 @@ export default function Scanner() {
   const lastCodeRef = useRef({ token: '', at: 0 });
   const checkpointRef = useRef(checkpointId);
   const resultTimer = useRef(null);
+  const checkpointsRef = useRef([]);
 
   useEffect(() => {
     checkpointRef.current = checkpointId;
@@ -94,6 +94,7 @@ export default function Scanner() {
     try {
       const list = asList(await scannerApi.myCheckpoints(), 'checkpoints').filter((item) => item.is_active !== false);
       setCheckpoints(list);
+      checkpointsRef.current = list;
       setCheckpointId((current) => (list.some((item) => String(item.id) === String(current)) ? current : list[0] ? String(list[0].id) : ''));
     } catch {
       setCheckpoints([]);
@@ -116,10 +117,14 @@ export default function Scanner() {
     (code, data) => {
       const info = RESULTS[code] || RESULTS.error;
       const attendee = attendeeFrom(data);
-      const message = isHumanMessage(data.message) ? data.message : info.fallback;
-      const scannedAt = data.scanned_at || data.scan?.scanned_at || data.data?.scanned_at;
+      const checkpointName = checkpointsRef.current.find((item) => String(item.id) === String(checkpointRef.current))?.name || '';
 
-      setResult({ ...info, code, message, attendee, scannedAt });
+      // The checkpoint name already says where, so these two results need no extra line
+      let message = isHumanMessage(data.message) ? data.message : info.fallback;
+      if (code === 'allowed') message = '';
+      if (code === 'already_scanned') message = 'This pass was already scanned at this checkpoint.';
+
+      setResult({ ...info, code, message, attendee, checkpointName });
       setCounts((current) => (code === 'allowed' ? { ...current, allowed: current.allowed + 1 } : { ...current, other: current.other + 1 }));
 
       if (navigator.vibrate) navigator.vibrate(code === 'allowed' ? 120 : [80, 60, 80]);
@@ -203,7 +208,7 @@ export default function Scanner() {
           aspectRatio: 1,
         },
         (decodedText) => submitToken(decodedText),
-        () => {}
+        () => { }
       );
 
       setCameraOn(true);
@@ -360,10 +365,13 @@ export default function Scanner() {
             <p className="mt-2 rounded-full bg-white/20 px-4 py-1 text-lg font-bold tracking-wide text-white">{result.attendee.registration_no}</p>
           )}
           {result.attendee?.city && <p className="mt-1 text-lg text-white/80">{result.attendee.city}</p>}
-          <p className="mt-4 max-w-sm text-lg text-white/90">{result.message}</p>
-          {result.code === 'already_scanned' && result.scannedAt && (
-            <p className="mt-2 text-white/80">First scanned at {formatTime(result.scannedAt)}</p>
+          {result.checkpointName && ['allowed', 'already_scanned'].includes(result.code) && (
+            <p className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-white/20 px-5 py-2.5 text-xl font-bold text-white">
+              <MapPin className="h-5 w-5" />
+              {result.checkpointName}
+            </p>
           )}
+          {result.message && <p className="mt-4 max-w-sm text-lg text-white/90">{result.message}</p>}
           <p className="absolute bottom-10 text-sm font-semibold text-white/70">Tap anywhere to continue</p>
         </button>
       )}

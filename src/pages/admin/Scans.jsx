@@ -5,8 +5,9 @@ import { adminApi } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import { asList, asPage } from '../../lib/normalize';
 import { formatDateTime } from '../../lib/format';
-import { Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, Input, PageHeader, Pagination, Select, Skeleton } from '../../components/ui';
+import { Avatar, Badge, Button, Card, ConfirmDialog, Input, PageHeader, Select } from '../../components/ui';
 import { useEvent } from './EventShell';
+import DataTable from '../../components/DataTable';
 
 export default function Scans() {
   const { eventId } = useEvent();
@@ -16,6 +17,7 @@ export default function Scans() {
   const [filters, setFilters] = useState({ checkpoint_id: '', search: '' });
   const [searchText, setSearchText] = useState('');
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [result, setResult] = useState({ items: [], page: 1, lastPage: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [toDelete, setToDelete] = useState(null);
@@ -37,7 +39,7 @@ export default function Scans() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = Object.fromEntries(Object.entries({ ...filters, page }).filter(([, value]) => value !== ''));
+      const params = Object.fromEntries(Object.entries({ ...filters, page, per_page: perPage }).filter(([, value]) => value !== ''));
       const payload = await adminApi.scans(eventId, params);
       setResult(asPage(payload, 'scans'));
     } catch {
@@ -45,7 +47,7 @@ export default function Scans() {
     } finally {
       setLoading(false);
     }
-  }, [eventId, filters, page]);
+  }, [eventId, filters, page, perPage]);
 
   useEffect(() => {
     load();
@@ -74,13 +76,64 @@ export default function Scans() {
     }
   };
 
+  const checkpointOf = (scan) => scan.checkpoint || checkpoints.find((item) => Number(item.id) === Number(scan.checkpoint_id)) || {};
+
+  const columns = [
+    {
+      key: 'registration_no',
+      header: 'Reg. no',
+      className: 'whitespace-nowrap font-bold text-brand-700',
+      render: (scan) => scan.registration?.registration_no || '—',
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      render: (scan) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={scan.registration?.name} size="sm" />
+          <span className="font-semibold text-ink-900">{scan.registration?.name || 'Attendee'}</span>
+        </div>
+      ),
+    },
+    { key: 'mobile', header: 'Mobile', className: 'whitespace-nowrap', render: (scan) => scan.registration?.mobile || '—' },
+    { key: 'city', header: 'City', render: (scan) => scan.registration?.city || '—' },
+    { key: 'checkpoint', header: 'Checkpoint', render: (scan) => <Badge tone="gold">{checkpointOf(scan).name || 'Checkpoint'}</Badge> },
+    {
+      key: 'scanned_at',
+      header: 'Scanned at',
+      className: 'whitespace-nowrap text-ink-500',
+      render: (scan) => formatDateTime(scan.scanned_at || scan.created_at),
+    },
+    { key: 'scanner', header: 'Scanned by', render: (scan) => scan.scanner?.name || '—' },
+    ...(isAdmin
+      ? [
+          {
+            key: 'actions',
+            header: '',
+            className: 'w-16 text-right',
+            render: (scan) => (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-red-500 hover:bg-red-50"
+                onClick={() => setToDelete({ ...scan, attendeeName: scan.registration?.name, checkpointName: checkpointOf(scan).name })}
+                aria-label="Remove scan"
+              >
+                <Trash2 className="h-5 w-5" />
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
       <PageHeader eyebrow="Activity" title="Scan log" subtitle={`${result.total} scans recorded.`} />
 
       <Card className="overflow-hidden">
         <div className="grid gap-4 border-b border-ink-50 p-5 md:grid-cols-[1fr_260px]">
-          <Input icon={Search} placeholder="Search attendee name, mobile or email" value={searchText} onChange={(event) => onSearch(event.target.value)} />
+          <Input icon={Search} placeholder="Search name, mobile, email or registration no" value={searchText} onChange={(event) => onSearch(event.target.value)} />
           <Select
             placeholder="All checkpoints"
             options={checkpoints.map((checkpoint) => ({ value: String(checkpoint.id), label: checkpoint.name }))}
@@ -92,53 +145,23 @@ export default function Scans() {
           />
         </div>
 
-        {loading ? (
-          <div className="space-y-3 p-5">
-            {[0, 1, 2, 3].map((key) => (
-              <Skeleton key={key} className="h-14" />
-            ))}
-          </div>
-        ) : result.items.length === 0 ? (
-          <EmptyState icon={ScanLine} title="No scans yet" text="Scans appear here as soon as staff start scanning QR codes." />
-        ) : (
-          <div className="divide-y divide-ink-50">
-            {result.items.map((scan) => {
-              const attendee = scan.registration || scan.attendee || {};
-              const checkpoint =
-                scan.checkpoint || checkpoints.find((item) => Number(item.id) === Number(scan.checkpoint_id)) || {};
-              const scanner = scan.scanner || scan.scanned_by_user || {};
-
-              return (
-                <div key={scan.id} className="flex items-center gap-4 px-5 py-4">
-                  <Avatar name={attendee.name || scan.name} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-ink-900">{attendee.name || scan.name || 'Attendee'}</p>
-                    <p className="truncate text-sm text-ink-400">
-                      {scanner.name ? `Scanned by ${scanner.name}` : attendee.mobile || ''}
-                    </p>
-                  </div>
-                  <div className="hidden text-right sm:block">
-                    <Badge tone="gold">{checkpoint.name || scan.checkpoint_name || 'Checkpoint'}</Badge>
-                    <p className="mt-1 text-xs text-ink-400">{formatDateTime(scan.scanned_at || scan.created_at)}</p>
-                  </div>
-                  {isAdmin && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-red-500 hover:bg-red-50"
-                      onClick={() => setToDelete({ ...scan, attendeeName: attendee.name, checkpointName: checkpoint.name })}
-                      aria-label="Remove scan"
-                    >
-                      <Trash2 className="h-5 w-5" />
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        <Pagination page={result.page} lastPage={result.lastPage} total={result.total} onChange={setPage} />
+        <DataTable
+          columns={columns}
+          rows={result.items}
+          loading={loading}
+          page={result.page}
+          lastPage={result.lastPage}
+          total={result.total}
+          perPage={perPage}
+          onPageChange={setPage}
+          onPerPageChange={(size) => {
+            setPage(1);
+            setPerPage(size);
+          }}
+          emptyIcon={ScanLine}
+          emptyTitle="No scans found"
+          emptyText="Scans appear here as soon as staff start scanning QR codes."
+        />
       </Card>
 
       <ConfirmDialog

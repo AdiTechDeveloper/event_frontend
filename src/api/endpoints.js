@@ -169,7 +169,7 @@ export const adminApi = {
   // Scan log
   scans: (eventId, params) => data(api.get(`${ev(eventId)}/scans`, { params })),
   deleteScan: (eventId, scanId) => data(api.delete(`${ev(eventId)}/scans/${scanId}`)),
-
+  
   // Registration form builder
   formFields: (eventId) => data(api.get(`${ev(eventId)}/form-fields`)),
   createField: (eventId, body) => data(api.post(`${ev(eventId)}/form-fields`, withEvent(eventId, body))),

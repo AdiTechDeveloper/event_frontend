@@ -5,10 +5,12 @@ import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { AttendeeProvider } from './context/AttendeeContext.jsx';
-import { APP_NAME } from './components/Logo.jsx';
 import './index.css';
 
-document.title = APP_NAME;
+const HOME_REDIRECT = import.meta.env.VITE_HOME_REDIRECT;
+if (HOME_REDIRECT && ['/', '/events', '/events/'].includes(window.location.pathname)) {
+  window.history.replaceState(null, '', HOME_REDIRECT + window.location.search);
+}
 
 // API errors are already shown as toasts, so they must not also appear as
 // "Uncaught (in promise)" noise when a page does not catch them.

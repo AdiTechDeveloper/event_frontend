@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, Ticket, X } from 'lucide-react';
 import Logo, { APP_NAME } from '../components/Logo';
@@ -46,6 +46,14 @@ function initialBranding(location) {
   if (slugInLink) return slugInLink === saved.slug ? saved : null;
 
   return /^\/(ticket|my)(\/|$)/.test(location.pathname) ? saved : null;
+}
+
+/**
+ * True on a page that belongs to an event (registration page, ticket, or a link with ?event=).
+ * Until its branding arrives, the app's own header and footer stay hidden.
+ */
+function belongsToEvent(location) {
+  return /^\/(events\/[^/]+|ticket\/)/.test(location.pathname) || new URLSearchParams(location.search).has('event');
 }
 
 /**
@@ -101,12 +109,59 @@ function EventLogos({ event, theme, size = 'md' }) {
   );
 }
 
+// Credit shown at the bottom of every event page
+const TECH_PARTNER = {
+  label: 'Conference Management & Technology Partner',
+  name: 'The Adi Tech',
+  logo: '/brand/theaditech-logo.svg',
+  address: '205, Lilamani Corporate Heights, Chandramauli Society, Ahmedabad, Gujarat 380013',
+  phone: '+91 95585 69467',
+  phoneLink: 'tel:+919558569467',
+  website: 'https://theaditech.com/',
+  websiteLabel: 'theaditech.com',
+};
+
+function TechPartner() {
+  return (
+    <div className="mt-2 flex w-full max-w-xl flex-col items-center gap-3 border-t border-ink-100 pt-7">
+      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-ink-400">{TECH_PARTNER.label}</p>
+      <a href={TECH_PARTNER.website} target="_blank" rel="noreferrer" aria-label={TECH_PARTNER.name}>
+        <img src={TECH_PARTNER.logo} alt={TECH_PARTNER.name} className="h-16 w-auto object-contain sm:h-20" />
+      </a>
+      <p className="max-w-sm text-sm leading-relaxed text-ink-500">{TECH_PARTNER.address}</p>
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-semibold">
+        <a href={TECH_PARTNER.phoneLink} className="text-ink-700 hover:text-ink-900">
+          {TECH_PARTNER.phone}
+        </a>
+        <a href={TECH_PARTNER.website} target="_blank" rel="noreferrer" className="text-ink-700 hover:text-ink-900">
+          {TECH_PARTNER.websiteLabel}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function PublicLayout() {
   const { isAuthenticated, attendee, logout } = useAttendee();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const [branding, setBranding] = useState(() => initialBranding(location));
+  const [branding, setBrandingState] = useState(() => initialBranding(location));
+  // First visit to an event page: nothing is saved yet, so wait for the event instead of
+  // showing the app's purple header and footer for a moment
+  const [waitingForEvent, setWaitingForEvent] = useState(() => !initialBranding(location) && belongsToEvent(location));
+
+  const setBranding = useCallback((value) => {
+    setBrandingState(value);
+    setWaitingForEvent(false);
+  }, []);
+
+  // If the event never loads (wrong link), show the normal header after a few seconds
+  useEffect(() => {
+    if (!waitingForEvent) return undefined;
+    const timer = setTimeout(() => setWaitingForEvent(false), 5000);
+    return () => clearTimeout(timer);
+  }, [waitingForEvent]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -114,7 +169,7 @@ export default function PublicLayout() {
 
     // The list of all events has the app's own look
     if (location.pathname === '/') setBranding(null);
-  }, [location.pathname]);
+  }, [location.pathname, setBranding]);
 
   const theme = useMemo(() => (branding ? resolveTheme(branding.theme) : null), [branding]);
   const style = useMemo(() => (branding ? themeVars(branding.theme) : undefined), [branding]);
@@ -137,6 +192,7 @@ export default function PublicLayout() {
   // Event pages (registration, ticket, login, pass) show the big logo themselves,
   // so on a phone the top bar is hidden and the page starts with the logo
   const hideTopBarOnPhone = Boolean(branding);
+  const hideChrome = waitingForEvent && !branding;
 
   const loginLink = branding ? `/my/login?event=${encodeURIComponent(branding.slug)}` : '/my/login';
   const passLink = branding ? `/my?event=${encodeURIComponent(branding.slug)}` : '/my';
@@ -152,7 +208,8 @@ export default function PublicLayout() {
         <header
           className={cx(
             'sticky top-0 z-40 border-b border-ink-100/70 bg-canvas/90 backdrop-blur-xl',
-            hideTopBarOnPhone && 'hidden md:block'
+            hideTopBarOnPhone && 'hidden md:block',
+            hideChrome && 'hidden'
           )}
         >
           <div className={cx('mx-auto flex items-center justify-between gap-4 px-5 sm:px-8', branding ? 'h-24 max-w-6xl sm:h-28' : 'h-20 max-w-7xl')}>
@@ -235,11 +292,12 @@ export default function PublicLayout() {
           <Outlet />
         </main>
 
-        <footer className="border-t border-ink-100/70 bg-white/60">
+        <footer className={cx('border-t border-ink-100/70 bg-white/60', hideChrome && 'hidden')}>
           {branding ? (
             <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-5 py-12 text-center sm:px-8">
               <EventLogos event={branding} theme={theme} size="lg" />
               {theme.footer_text && <p className="max-w-xl text-sm font-semibold text-ink-600">{theme.footer_text}</p>}
+              <TechPartner />
               <div className="flex flex-wrap items-center justify-center gap-5 text-sm text-ink-400">
                 {isAuthenticated ? (
                   <>
@@ -252,7 +310,7 @@ export default function PublicLayout() {
                   </>
                 ) : (
                   <Link to={loginLink} className="font-semibold hover:text-ink-900">
-                    My pass
+                    Get QRcode
                   </Link>
                 )}
                 <span>

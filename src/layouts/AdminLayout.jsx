@@ -62,16 +62,16 @@ export default function AdminLayout() {
 
   const eventNav = eventId
     ? [
-        { to: base, label: 'Overview', icon: LayoutDashboard, end: true, show: true },
-        { to: `${base}/registrations`, label: 'Registrations', icon: Users, show: can('registrations.view') },
-        { to: `${base}/payments`, label: 'Payments', icon: CreditCard, show: can('payments.verify') },
-        { to: `${base}/checkpoints`, label: 'Checkpoints', icon: MapPin, show: can('checkpoints.manage') },
-        { to: `${base}/scans`, label: 'Scan log', icon: ScanLine, show: can('dashboard.view') },
-        { to: `${base}/form`, label: 'Registration form', icon: ListChecks, show: can('events.manage') },
-        { to: `${base}/certificate`, label: 'Certificate', icon: Award, show: can('certificates.manage') },
-        { to: `${base}/branding`, label: 'Branding and WhatsApp', icon: Palette, show: can('events.manage') },
-        { to: `${base}/settings`, label: 'Event settings', icon: Settings, show: can('events.manage') },
-      ].filter((item) => item.show)
+      { to: base, label: 'Overview', icon: LayoutDashboard, end: true, show: true },
+      { to: `${base}/registrations`, label: 'Registrations', icon: Users, show: can('registrations.view') },
+      { to: `${base}/payments`, label: 'Payments', icon: CreditCard, show: can('payments.verify') },
+      { to: `${base}/checkpoints`, label: 'Checkpoints', icon: MapPin, show: can('checkpoints.manage') },
+      { to: `${base}/scans`, label: 'Scan log', icon: ScanLine, show: can('dashboard.view') },
+      { to: `${base}/form`, label: 'Registration form', icon: ListChecks, show: can('events.manage') },
+      { to: `${base}/certificate`, label: 'Certificate', icon: Award, show: can('certificates.manage') },
+      { to: `${base}/branding`, label: 'Branding and WhatsApp', icon: Palette, show: can('events.manage') },
+      { to: `${base}/settings`, label: 'Event settings', icon: Settings, show: can('events.manage') },
+    ].filter((item) => item.show)
     : [];
 
   const mainNav = [

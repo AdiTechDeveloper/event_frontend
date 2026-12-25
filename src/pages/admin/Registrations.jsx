@@ -12,16 +12,14 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  EmptyState,
   Input,
   Modal,
   PageHeader,
-  Pagination,
   PaymentBadge,
   Select,
-  Skeleton,
 } from '../../components/ui';
 import { useEvent } from './EventShell';
+import DataTable from '../../components/DataTable';
 
 const PAYMENT_FILTERS = [
   { value: 'verified', label: 'Verified' },
@@ -132,6 +130,7 @@ export default function Registrations() {
   const [filters, setFilters] = useState({ search: '', city: '', payment_status: '' });
   const [searchText, setSearchText] = useState('');
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [result, setResult] = useState({ items: [], page: 1, lastPage: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
@@ -141,8 +140,8 @@ export default function Registrations() {
   const debounce = useRef(null);
 
   const params = useCallback(
-    () => Object.fromEntries(Object.entries({ ...filters, page }).filter(([, value]) => value !== '' && value !== null)),
-    [filters, page]
+    () => Object.fromEntries(Object.entries({ ...filters, page, per_page: perPage }).filter(([, value]) => value !== '' && value !== null)),
+    [filters, page, perPage]
   );
 
   const load = useCallback(async () => {
@@ -178,7 +177,7 @@ export default function Registrations() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const { page: _page, ...exportParams } = params();
+      const { page: _page, per_page: _perPage, ...exportParams } = params();
       await downloadFile(adminApi.registrationsExportPath(eventId), { params: exportParams, fallbackName: 'registrations.csv' });
       toast.success('Export downloaded.');
     } catch {
@@ -203,6 +202,35 @@ export default function Registrations() {
     }
   };
 
+  const columns = [
+    {
+      key: 'registration_no',
+      header: 'Reg. no',
+      className: 'whitespace-nowrap font-bold text-brand-700',
+      render: (row) => row.registration_no || '—',
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      render: (row) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={row.name} src={mediaUrl(row.photo_url)} size="sm" />
+          <span className="font-semibold text-ink-900">{row.name}</span>
+        </div>
+      ),
+    },
+    { key: 'mobile', header: 'Mobile', className: 'whitespace-nowrap' },
+    { key: 'email', header: 'Email', render: (row) => row.email || '—' },
+    { key: 'city', header: 'City', render: (row) => row.city || '—' },
+    { key: 'payment', header: 'Payment', render: (row) => <PaymentBadge status={row.payment_status} short /> },
+    {
+      key: 'created_at',
+      header: 'Registered',
+      className: 'whitespace-nowrap text-ink-400',
+      render: (row) => formatDateTime(row.created_at),
+    },
+  ];
+
   return (
     <>
       <PageHeader
@@ -225,82 +253,23 @@ export default function Registrations() {
           <Select placeholder="All payments" options={PAYMENT_FILTERS} value={filters.payment_status} onChange={setFilter('payment_status')} />
         </div>
 
-        {loading ? (
-          <div className="space-y-3 p-5">
-            {[0, 1, 2, 3, 4].map((key) => (
-              <Skeleton key={key} className="h-14" />
-            ))}
-          </div>
-        ) : result.items.length === 0 ? (
-          <EmptyState icon={Users} title="No registrations found" text="Try changing the search or filters." />
-        ) : (
-          <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full">
-                <thead className="bg-ink-50/50">
-                  <tr>
-                    <th className="table-head">Attendee</th>
-                    <th className="table-head">Mobile</th>
-                    <th className="table-head">City</th>
-                    <th className="table-head">Payment</th>
-                    <th className="table-head">Registered</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-ink-50">
-                  {result.items.map((registration) => (
-                    <tr
-                      key={registration.id}
-                      onClick={() => setSelected(registration)}
-                      className="cursor-pointer transition hover:bg-brand-50/40"
-                    >
-                      <td className="table-cell">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={registration.name} src={mediaUrl(registration.photo_url)} size="sm" />
-                          <div className="min-w-0">
-                            <p className="truncate font-semibold text-ink-900">{registration.name}</p>
-                            <p className="truncate text-xs text-ink-400">
-                              {registration.registration_no ? `${registration.registration_no} · ` : ''}
-                              {registration.email}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="table-cell">{registration.mobile}</td>
-                      <td className="table-cell">{registration.city || '—'}</td>
-                      <td className="table-cell">
-                        <PaymentBadge status={registration.payment_status} short />
-                      </td>
-                      <td className="table-cell whitespace-nowrap text-ink-400">{formatDateTime(registration.created_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="divide-y divide-ink-50 md:hidden">
-              {result.items.map((registration) => (
-                <button
-                  key={registration.id}
-                  type="button"
-                  onClick={() => setSelected(registration)}
-                  className="flex w-full items-center gap-3 px-5 py-4 text-left transition active:bg-brand-50/50"
-                >
-                  <Avatar name={registration.name} src={mediaUrl(registration.photo_url)} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-ink-900">{registration.name}</p>
-                    <p className="truncate text-xs text-ink-400">
-                      {registration.registration_no ? `${registration.registration_no} · ` : ''}
-                      {registration.mobile} {registration.city ? `· ${registration.city}` : ''}
-                    </p>
-                  </div>
-                  <PaymentBadge status={registration.payment_status} short />
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-
-        <Pagination page={result.page} lastPage={result.lastPage} total={result.total} onChange={setPage} />
+        <DataTable
+          columns={columns}
+          rows={result.items}
+          loading={loading}
+          onRowClick={setSelected}
+          page={result.page}
+          lastPage={result.lastPage}
+          total={result.total}
+          perPage={perPage}
+          onPageChange={setPage}
+          onPerPageChange={(size) => {
+            setPage(1);
+            setPerPage(size);
+          }}
+          emptyIcon={Users}
+          emptyTitle="No registrations found"
+        />
       </Card>
 
       <DetailModal

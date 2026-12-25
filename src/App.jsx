@@ -133,9 +133,10 @@ export default function App() {
               </RequirePermission>
             }
           />
+  
           <Route
             path="scans"
-            element={
+            element={ 
               <RequirePermission permission="dashboard.view">
                 <Scans />
               </RequirePermission>
