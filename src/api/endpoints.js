@@ -62,7 +62,7 @@ export const attendeeApi = {
 /* ------------------------------------------------------------------ */
 
 export const staffAuthApi = {
-  login: (email, password) => data(api.post('/login', { email, password })),
+  login: (username, password) => data(api.post('/login', { username, password })),
   me: (config) => data(api.get('/me', config)),
   logout: () => data(api.post('/logout', {}, { silent: true })),
 };

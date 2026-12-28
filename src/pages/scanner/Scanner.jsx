@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { asList } from '../../lib/normalize';
 import { isHumanMessage } from '../../lib/errors';
 import { Button, Input, Modal, cx } from '../../components/ui';
+import { LOGO_SRC } from '../../components/Logo';
 
 const READER_ID = 'qr-reader';
 const LAST_CHECKPOINT_KEY = 'ev_scanner_checkpoint';
@@ -252,6 +253,7 @@ export default function Scanner() {
               <ArrowLeft className="h-6 w-6" />
             </Link>
           ) : null}
+                    <img src={LOGO_SRC} alt="The Adi Tech" className="h-9 w-auto object-contain" />
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-600">Scanner</p>
             <p className="text-sm text-ink-500">{user?.name}</p>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Eye, EyeOff, Lock, Mail, QrCode, ShieldCheck, Users } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, QrCode, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Input } from '../../components/ui';
@@ -11,7 +11,7 @@ export default function StaffLogin() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
@@ -24,7 +24,7 @@ export default function StaffLogin() {
   const submit = async (event) => {
     event.preventDefault();
     const found = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) found.email = 'Please enter a valid email address.';
+    if (!username.trim()) found.username = 'Please enter your username.';
     if (!password) found.password = 'Please enter your password.';
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -32,7 +32,7 @@ export default function StaffLogin() {
     setBusy(true);
 
     try {
-      const user = await login(email.trim(), password);
+      const user = await login(username.trim().toLowerCase(), password);
       toast.success(`Welcome back${user?.name ? `, ${user.name.split(' ')[0]}` : ''}!`);
 
       const roles = user?.roleNames || [];
@@ -53,7 +53,7 @@ export default function StaffLogin() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="pastel-hero relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-14">
-        <Logo className="relative" />
+        <Logo className="relative" size="lg" />
 
         <div className="relative max-w-lg">
           <p className="eyebrow mb-4">Event control room</p>
@@ -85,7 +85,7 @@ export default function StaffLogin() {
       <div className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md animate-slide-up">
           <div className="mb-10 lg:hidden">
-            <Logo />
+            <Logo size="lg" />
           </div>
 
           <p className="eyebrow mb-3">Staff and admin</p>
@@ -94,17 +94,19 @@ export default function StaffLogin() {
 
           <form onSubmit={submit} noValidate className="mt-10 space-y-5">
             <Input
-              label="Email"
-              type="email"
-              icon={Mail}
+              label="Username"
+              icon={UserRound}
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoFocus
-              value={email}
+              value={username}
               onChange={(event) => {
-                setEmail(event.target.value);
-                setErrors((current) => ({ ...current, email: undefined }));
+                setUsername(event.target.value.replace(/\s/g, ''));
+                setErrors((current) => ({ ...current, username: undefined }));
               }}
-              error={errors.email}
+              error={errors.username}
             />
 
             <div className="relative">

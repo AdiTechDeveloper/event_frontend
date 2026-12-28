@@ -79,8 +79,8 @@ export function AuthProvider({ children }) {
   }, [clear]);
 
   const login = useCallback(
-    async (email, password) => {
-      const payload = await staffAuthApi.login(email, password);
+      async (username, password) => {
+    const payload = await staffAuthApi.login(username, password);
       const newToken = findToken(payload);
 
       if (!newToken) {

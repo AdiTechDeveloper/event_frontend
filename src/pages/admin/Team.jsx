@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Edit3, Mail, Phone, Plus, ShieldCheck, Trash2, UserCog } from 'lucide-react';
+import { Edit3, Mail, Phone, Plus, ShieldCheck, Trash2, UserCog, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminApi } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
@@ -20,7 +20,7 @@ const PERMISSION_LABELS = {
   'certificates.manage': { label: 'Manage certificates', text: 'Template, preview and release' },
 };
 
-const emptyForm = { name: '', email: '', mobile: '', password: '', is_active: true, permissions: [], event_ids: [] };
+const emptyForm = { name: '', username: '', email: '', mobile: '', password: '', is_active: true, permissions: [], event_ids: [] };
 
 export default function Team({ kind }) {
   const isAdminKind = kind === 'admin';
@@ -84,6 +84,7 @@ export default function Team({ kind }) {
       person
         ? {
             name: person.name || '',
+            username: person.username || '',
             email: person.email || '',
             mobile: person.mobile || '',
             password: '',
@@ -98,7 +99,10 @@ export default function Team({ kind }) {
   const save = async () => {
     const found = {};
     if (!form.name.trim()) found.name = 'Please enter the name.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = 'Please enter a valid email address.';
+    if (!/^[a-z0-9._-]{3,30}$/.test(form.username.trim())) {
+      found.username = 'Use 3 to 30 small letters, numbers, dot, dash or underscore. No spaces.';
+    }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = 'Please enter a valid email address.';
     if (editing === 'new' && form.password.length < 8) found.password = 'The password must be at least 8 characters.';
     if (editing !== 'new' && form.password && form.password.length < 8) found.password = 'The password must be at least 8 characters.';
     setErrors(found);
@@ -106,7 +110,8 @@ export default function Team({ kind }) {
 
     const body = {
       name: form.name.trim(),
-      email: form.email.trim(),
+      username: form.username.trim(),
+      email: form.email.trim() || null,
       mobile: form.mobile.trim() || null,
       is_active: form.is_active,
       event_ids: form.event_ids,
@@ -200,9 +205,16 @@ export default function Team({ kind }) {
                         </Badge>
                       </div>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-400">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Mail className="h-3.5 w-3.5" /> {person.email}
-                        </span>
+                        {person.username && (
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-ink-600">
+                            <UserRound className="h-3.5 w-3.5" /> {person.username}
+                          </span>
+                        )}
+                        {person.email && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Mail className="h-3.5 w-3.5" /> {person.email}
+                          </span>
+                        )}
                         {person.mobile && (
                           <span className="inline-flex items-center gap-1.5">
                             <Phone className="h-3.5 w-3.5" /> {person.mobile}
@@ -246,7 +258,18 @@ export default function Team({ kind }) {
         <div className="space-y-8">
           <div className="grid gap-5 sm:grid-cols-2">
             <Input label="Full name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} error={errors.name} />
-            <Input label="Email" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} error={errors.email} />
+            <Input
+              label="Username"
+              required
+              hint="Used to sign in. Small letters and numbers, no spaces."
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={form.username}
+              onChange={(event) => setForm({ ...form, username: event.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') })}
+              error={errors.username}
+            />
+            <Input label="Email (optional)" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} error={errors.email} />
             <Input
               label="Mobile"
               inputMode="numeric"
