@@ -128,6 +128,9 @@ export const adminApi = {
   deleteRegistration: (eventId, registrationId) =>
     data(api.delete(`${ev(eventId)}/registrations/${registrationId}`)),
   registrationsExportPath: (eventId) => `${ev(eventId)}/registrations/export`,
+  registrationCategories: (eventId) => data(api.get(`${ev(eventId)}/registration-categories`)),
+  updateRegistrationCategory: (eventId, registrationId, category) =>
+    data(api.put(`${ev(eventId)}/registrations/${registrationId}/category`, { category })),
 
   // Payments (both common field names are sent, the controller reads the one it expects)
   payments: (eventId, params) => data(api.get(`${ev(eventId)}/payments`, { params })),
@@ -169,7 +172,7 @@ export const adminApi = {
   // Scan log
   scans: (eventId, params) => data(api.get(`${ev(eventId)}/scans`, { params })),
   deleteScan: (eventId, scanId) => data(api.delete(`${ev(eventId)}/scans/${scanId}`)),
-  
+
   // Registration form builder
   formFields: (eventId) => data(api.get(`${ev(eventId)}/form-fields`)),
   createField: (eventId, body) => data(api.post(`${ev(eventId)}/form-fields`, withEvent(eventId, body))),

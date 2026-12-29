@@ -4,11 +4,12 @@ import { Download, ExternalLink, Mail, MapPin, Phone, Search, Trash2, Users } fr
 import { toast } from 'sonner';
 import { adminApi } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
-import { asPage } from '../../lib/normalize';
+import { asList, asPage } from '../../lib/normalize';
 import { downloadFile } from '../../lib/download';
 import { formatDateTime, humanize, mediaUrl } from '../../lib/format';
 import {
   Avatar,
+  Badge,
   Button,
   Card,
   ConfirmDialog,
@@ -34,7 +35,13 @@ function answerText(value) {
   return value === null || value === undefined || value === '' ? '—' : String(value);
 }
 
-function DetailModal({ registration, onClose, canDelete, onDelete }) {
+function categoryLabel(categories, value) {
+  return categories.find((item) => item.value === value)?.label || (value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Delegate');
+}
+
+function DetailModal({ registration, onClose, canDelete, onDelete, categories, onCategoryChange }) {
+  const [savingCategory, setSavingCategory] = useState(false);
+
   if (!registration) return null;
   const answers = registration.answers && typeof registration.answers === 'object' ? Object.entries(registration.answers) : [];
   const photo = mediaUrl(registration.photo_url);
@@ -98,6 +105,32 @@ function DetailModal({ registration, onClose, canDelete, onDelete }) {
         </div>
       </div>
 
+      {categories.length > 0 && (
+        <div className="mt-8 max-w-xs">
+          {canDelete ? (
+            <Select
+              label="Registration category"
+              options={categories}
+              value={registration.category || 'delegate'}
+              disabled={savingCategory}
+              onChange={async (event) => {
+                setSavingCategory(true);
+                try {
+                  await onCategoryChange(registration, event.target.value);
+                } finally {
+                  setSavingCategory(false);
+                }
+              }}
+            />
+          ) : (
+            <>
+              <p className="eyebrow mb-2">Registration category</p>
+              <Badge tone="gold">{categoryLabel(categories, registration.category)}</Badge>
+            </>
+          )}
+        </div>
+      )}
+
       {answers.length > 0 && (
         <div className="mt-8">
           <p className="eyebrow mb-4">Form answers</p>
@@ -137,7 +170,37 @@ export default function Registrations() {
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [referenceField, setReferenceField] = useState(null);
   const debounce = useRef(null);
+
+  // Which form field is "Reference by", and the list of registration categories
+  useEffect(() => {
+    adminApi
+      .formFields(eventId)
+      .then((payload) => {
+        const fields = asList(payload, 'fields', 'data');
+        setReferenceField(fields.find((field) => /refer|refrence|reference/i.test(`${field.field_key} ${field.label}`)) || null);
+      })
+      .catch(() => setReferenceField(null));
+
+    adminApi
+      .registrationCategories(eventId)
+      .then((payload) => setCategories(asList(payload, 'data')))
+      .catch(() => setCategories([]));
+  }, [eventId]);
+
+  const changeCategory = async (registration, category) => {
+    try {
+      const payload = await adminApi.updateRegistrationCategory(eventId, registration.id, category);
+      const update = (row) => (row.id === registration.id ? { ...row, category } : row);
+      setResult((current) => ({ ...current, items: current.items.map(update) }));
+      setSelected((current) => (current && current.id === registration.id ? { ...current, category } : current));
+      toast.success(payload?.message || 'Category updated.');
+    } catch {
+      toast.error('The category could not be changed. Please try again.');
+    }
+  };
 
   const params = useCallback(
     () => Object.fromEntries(Object.entries({ ...filters, page, per_page: perPage }).filter(([, value]) => value !== '' && value !== null)),
@@ -220,9 +283,17 @@ export default function Registrations() {
       ),
     },
     { key: 'mobile', header: 'Mobile', className: 'whitespace-nowrap' },
-    { key: 'email', header: 'Email', render: (row) => row.email || '—' },
     { key: 'city', header: 'City', render: (row) => row.city || '—' },
-    { key: 'payment', header: 'Payment', render: (row) => <PaymentBadge status={row.payment_status} short /> },
+    {
+      key: 'reference',
+      header: referenceField?.label || 'Reference by',
+      render: (row) => answerText(referenceField ? row.answers?.[referenceField.field_key] : null),
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      render: (row) => <Badge tone="gold">{categoryLabel(categories, row.category)}</Badge>,
+    },
     {
       key: 'created_at',
       header: 'Registered',
@@ -273,6 +344,8 @@ export default function Registrations() {
       </Card>
 
       <DetailModal
+        categories={categories}
+        onCategoryChange={changeCategory}
         registration={selected}
         onClose={() => setSelected(null)}
         canDelete={can('registrations.delete')}

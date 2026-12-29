@@ -18,6 +18,7 @@ export default function SearchSelect({ label, required, error, hint, placeholder
   const listRef = useRef(null);
 
   const selected = options.find((option) => option.value === value);
+  const otherOption = options.find((option) => String(option.value).trim().toLowerCase() === 'other');
 
   // Matches that start with the typed text come first, then matches anywhere in the name
   const shown = useMemo(() => {
@@ -145,7 +146,18 @@ export default function SearchSelect({ label, required, error, hint, placeholder
             </div>
 
             {shown.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-ink-400">No match found. Please check the spelling.</p>
+              <div className="px-4 py-5 text-center">
+                <p className="text-sm text-ink-400">No match found. Please check the spelling.</p>
+                {otherOption && (
+                  <button
+                    type="button"
+                    onClick={() => choose(otherOption)}
+                    className="mt-3 h-12 w-full rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-700 hover:bg-brand-100"
+                  >
+                    Not in the list? Choose Other and type it
+                  </button>
+                )}
+              </div>
             ) : (
               <ul ref={listRef} role="listbox" className="max-h-72 overflow-y-auto overscroll-contain py-1">
                 {shown.map((option, index) => {

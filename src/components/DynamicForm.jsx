@@ -9,6 +9,9 @@ import SearchSelect from './SearchSelect';
 // Dropdowns longer than this get a search box (cities, member names)
 const SEARCH_FROM = 15;
 
+/** "Other" in a dropdown opens a box where the person types their own answer. */
+const isOther = (value) => typeof value === 'string' && value.trim().toLowerCase() === 'other';
+
 const ICONS = { name: User, email: Mail, mobile: Phone, city: MapPin };
 
 /**
@@ -61,6 +64,8 @@ export default function DynamicForm({
   );
   const [errors, setErrors] = useState({});
   const [paymentFile, setPaymentFile] = useState(null);
+  // What the person typed after choosing "Other", per field
+  const [otherText, setOtherText] = useState({});
 
   const allErrors = { ...serverErrors, ...errors };
 
@@ -77,6 +82,14 @@ export default function DynamicForm({
 
     if (field.type === 'mobile' && !/^[6-9]\d{9}$/.test(String(value).replace(/\D/g, ''))) {
       return 'Please enter a valid 10 digit mobile number.';
+    }
+
+    // "Other" chosen: the typed answer is checked like a normal text box
+    if (field.type === 'select' && isOther(value)) {
+      const typed = (otherText[field.field_key] || '').trim();
+      if (!typed) return `Please type your ${field.label.toLowerCase()}.`;
+
+      return checkFieldValue({ ...field, type: 'text' }, typed) || undefined;
     }
 
     // Email format, letters only for name, city and designation, a real company name
@@ -142,6 +155,9 @@ export default function DynamicForm({
         if (value) formData.append(key, value);
       } else if (field.type === 'mobile') {
         formData.append(key, String(value).replace(/\D/g, ''));
+      } else if (field.type === 'select' && isOther(value)) {
+        // The typed answer is saved, for example the city name, not the word "Other"
+        formData.append(key, (otherText[key] || '').trim());
       } else if (value !== '') {
         formData.append(key, String(value).trim());
       }
@@ -177,9 +193,9 @@ export default function DynamicForm({
           />
         );
 
-      case 'select':
-        if (options.length > SEARCH_FROM) {
-          return (
+      case 'select': {
+        const picker =
+          options.length > SEARCH_FROM ? (
             <SearchSelect
               {...common}
               placeholder={field.placeholder || 'Select an option'}
@@ -188,18 +204,36 @@ export default function DynamicForm({
               onChange={(value) => setValue(key, value)}
               onBlur={() => checkOnLeave(field)}
             />
+          ) : (
+            <Select
+              {...common}
+              placeholder={field.placeholder || 'Select an option'}
+              options={options}
+              value={values[key]}
+              onChange={(event) => setValue(key, event.target.value)}
+            />
           );
-        }
+
+        if (!isOther(values[key])) return picker;
 
         return (
-          <Select
-            {...common}
-            placeholder={field.placeholder || 'Select an option'}
-            options={options}
-            value={values[key]}
-            onChange={(event) => setValue(key, event.target.value)}
-          />
+          <div className="space-y-3">
+            {picker}
+            <Input
+              label={`Please type your ${field.label.toLowerCase()}`}
+              required
+              icon={ICONS[key]}
+              autoFocus
+              value={otherText[key] || ''}
+              onChange={(event) => {
+                setOtherText((current) => ({ ...current, [key]: cleanWhileTyping(field, event.target.value) }));
+                setErrors((current) => ({ ...current, [key]: undefined }));
+              }}
+              onBlur={() => checkOnLeave(field)}
+            />
+          </div>
         );
+      }
 
       case 'radio':
       case 'checkbox': {
