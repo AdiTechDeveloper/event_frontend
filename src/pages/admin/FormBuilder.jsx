@@ -21,6 +21,12 @@ const FIELD_TYPES = [
 ];
 
 const CHOICE_TYPES = ['select', 'radio', 'checkbox'];
+
+// The built-in City field can be typed in or picked from a list
+const CITY_TYPES = [
+  { value: 'text', label: 'Short text' },
+  { value: 'select', label: 'Dropdown' },
+];
 // Name and mobile are always required. Email can be optional or hidden.
 const LOCKED_KEYS = ['name', 'mobile'];
 const typeLabel = (type) => FIELD_TYPES.find((item) => item.value === type)?.label || type;
@@ -307,13 +313,22 @@ export default function FormBuilder() {
           )}
 
           {!isSystem && <Select label="Answer type" options={FIELD_TYPES} value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })} />}
+          {isSystem && editing.field_key === 'city' && (
+            <Select
+              label="Answer type"
+              hint="Choose Dropdown to give a list of cities."
+              options={CITY_TYPES}
+              value={form.type}
+              onChange={(event) => setForm({ ...form, type: event.target.value })}
+            />
+          )}
 
           {CHOICE_TYPES.includes(form.type) && (
             <Textarea
               label="Options"
               required
-              rows={4}
-              hint="One option per line."
+              rows={8}
+              hint={`One option per line. Up to 500 options. ${form.optionsText.split('\n').filter((line) => line.trim()).length} added.`}
               placeholder={'S\nM\nL\nXL'}
               value={form.optionsText}
               onChange={(event) => setForm({ ...form, optionsText: event.target.value })}

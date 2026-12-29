@@ -19,19 +19,19 @@ const RULES = {
   person: {
     pattern: /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u,
     min: 2,
-    max: 30,
+    max: 80,
     message: 'Please use letters only, for example Rahul Shah.',
   },
   city: {
     pattern: /^[\p{L}\p{M}][\p{L}\p{M} .-]*$/u,
     min: 2,
-    max: 30,
+    max: 50,
     message: 'Please enter a city name using letters only.',
   },
   designation: {
     pattern: /^[\p{L}\p{M}][\p{L}\p{M} .,&/()-]*$/u,
     min: 2,
-    max: 40,
+    max: 60,
     message: 'Please use letters only, for example Managing Director.',
   },
   company: {
@@ -50,6 +50,9 @@ export function checkFieldValue(field, rawValue) {
   if (typeof rawValue !== 'string') return null;
   const value = rawValue.trim();
   if (!value) return null;
+
+  // A picked option comes from the admin's own list, so it is not checked like typed text
+  if (['select', 'radio', 'checkbox'].includes(field.type)) return null;
 
   if (field.type === 'email') {
     return EMAIL_PATTERN.test(value) ? null : 'Please enter a valid email address, for example name@gmail.com.';

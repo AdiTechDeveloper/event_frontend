@@ -4,6 +4,10 @@ import { Check, Mail, Phone, User, MapPin } from 'lucide-react';
 import { checkFieldValue, fieldKind } from '../lib/fieldRules';
 import { Button, CopyButton, FieldShell, FileInput, Input, Select, Textarea, cx } from './ui';
 import { money } from '../lib/format';
+import SearchSelect from './SearchSelect';
+
+// Dropdowns longer than this get a search box (cities, member names)
+const SEARCH_FROM = 15;
 
 const ICONS = { name: User, email: Mail, mobile: Phone, city: MapPin };
 
@@ -174,6 +178,19 @@ export default function DynamicForm({
         );
 
       case 'select':
+        if (options.length > SEARCH_FROM) {
+          return (
+            <SearchSelect
+              {...common}
+              placeholder={field.placeholder || 'Select an option'}
+              options={options}
+              value={values[key]}
+              onChange={(value) => setValue(key, value)}
+              onBlur={() => checkOnLeave(field)}
+            />
+          );
+        }
+
         return (
           <Select
             {...common}
