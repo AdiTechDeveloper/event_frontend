@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Check, Mail, Phone, User, MapPin } from 'lucide-react';
 import { checkFieldValue, fieldKind } from '../lib/fieldRules';
@@ -8,6 +8,12 @@ import SearchSelect from './SearchSelect';
 
 // Dropdowns longer than this get a search box (cities, member names)
 const SEARCH_FROM = 15;
+
+function normaliseOptions(options) {
+  return (options || []).map((option) =>
+    typeof option === 'string' ? { value: option, label: option } : { value: option.value ?? option.label, label: option.label ?? option.value }
+  );
+}
 
 /** "Other" in a dropdown opens a box where the person types their own answer. */
 const isOther = (value) => typeof value === 'string' && value.trim().toLowerCase() === 'other';
@@ -53,25 +59,62 @@ export default function DynamicForm({
   serverErrors = {},
   submitLabel = 'Register now',
   payment = null,
+  // Member step: values filled in, questions hidden, answers sent for hidden questions, fields that cannot be changed
+  initialValues = {},
+  hiddenKeys = [],
+  fixedValues = {},
+  readOnlyKeys = [],
 }) {
   const visibleFields = useMemo(
-    () => [...(fields || [])].filter((field) => field.is_active !== false).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
-    [fields]
+    () =>
+      [...(fields || [])]
+        .filter((field) => field.is_active !== false && !hiddenKeys.includes(field.field_key))
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    [fields, hiddenKeys]
   );
 
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(visibleFields.map((field) => [field.field_key, emptyValue(field)]))
-  );
+  // A filled-in city that is not in the dropdown is shown as "Other" with the city typed in
+  const startValue = (field) => {
+    const given = initialValues[field.field_key];
+    if (given === undefined || given === null || given === '') return [emptyValue(field), null];
+
+    if (field.type === 'select') {
+      const options = normaliseOptions(field.options);
+      if (options.some((option) => option.value === given)) return [given, null];
+      const other = options.find((option) => isOther(option.value));
+      return other ? [other.value, String(given)] : [emptyValue(field), null];
+    }
+
+    return [field.type === 'checkbox' ? [].concat(given) : String(given), null];
+  };
+
+  const [values, setValues] = useState(() => Object.fromEntries(visibleFields.map((field) => [field.field_key, startValue(field)[0]])));
   const [errors, setErrors] = useState({});
   const [paymentFile, setPaymentFile] = useState(null);
   // What the person typed after choosing "Other", per field
-  const [otherText, setOtherText] = useState({});
+  const [otherText, setOtherText] = useState(() =>
+    Object.fromEntries(
+      visibleFields
+        .map((field) => [field.field_key, startValue(field)[1]])
+        .filter(([, typed]) => typed)
+    )
+  );
 
-  const allErrors = { ...serverErrors, ...errors };
+  // A server error disappears as soon as the person changes that field
+  const [fixedKeys, setFixedKeys] = useState({});
+  // Compared as text: the parent may pass a new but equal object on every render
+  const serverErrorsKey = JSON.stringify(serverErrors || {});
+  useEffect(() => setFixedKeys({}), [serverErrorsKey]);
+
+  const visibleServerErrors = Object.fromEntries(Object.entries(serverErrors || {}).filter(([key]) => !fixedKeys[key]));
+  const allErrors = { ...visibleServerErrors, ...errors };
+
+  const markFixed = (key) => setFixedKeys((current) => (current[key] ? current : { ...current, [key]: true }));
 
   const setValue = (key, value) => {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+    markFixed(key);
   };
 
   /** The error for one field, or undefined when it is fine. Used while typing, on leaving a field and on submit. */
@@ -88,6 +131,7 @@ export default function DynamicForm({
     if (field.type === 'select' && isOther(value)) {
       const typed = (otherText[field.field_key] || '').trim();
       if (!typed) return `Please type your ${field.label.toLowerCase()}.`;
+      if (/^others?$/i.test(typed)) return `Please type the name of your ${field.label.toLowerCase()}, not "Other".`;
 
       return checkFieldValue({ ...field, type: 'text' }, typed) || undefined;
     }
@@ -163,6 +207,11 @@ export default function DynamicForm({
       }
     }
 
+    // Fixed answers for questions hidden from members, for example "BNI member"
+    Object.entries(fixedValues || {}).forEach(([key, value]) => {
+      if (hiddenKeys.includes(key) && value !== '' && value !== null && value !== undefined) formData.append(key, String(value));
+    });
+
     if (payment && payment.mode !== 'razorpay' && paymentFile) {
       formData.append('payment_screenshot', paymentFile);
     }
@@ -177,10 +226,9 @@ export default function DynamicForm({
       required: field.is_required,
       error: allErrors[key],
       hint: field.help_text || undefined,
+      ...(readOnlyKeys.includes(key) ? { readOnly: true, inputClassName: '!bg-ink-50 text-ink-600 cursor-not-allowed' } : {}),
     };
-    const options = (field.options || []).map((option) =>
-      typeof option === 'string' ? { value: option, label: option } : { value: option.value ?? option.label, label: option.label ?? option.value }
-    );
+    const options = normaliseOptions(field.options);
 
     switch (field.type) {
       case 'textarea':
@@ -194,10 +242,13 @@ export default function DynamicForm({
         );
 
       case 'select': {
+        const otherChosen = isOther(values[key]);
+        const pickerProps = otherChosen ? { ...common, error: undefined } : common;
+
         const picker =
           options.length > SEARCH_FROM ? (
             <SearchSelect
-              {...common}
+              {...pickerProps}
               placeholder={field.placeholder || 'Select an option'}
               options={options}
               value={values[key]}
@@ -206,7 +257,7 @@ export default function DynamicForm({
             />
           ) : (
             <Select
-              {...common}
+              {...pickerProps}
               placeholder={field.placeholder || 'Select an option'}
               options={options}
               value={values[key]}
@@ -214,7 +265,7 @@ export default function DynamicForm({
             />
           );
 
-        if (!isOther(values[key])) return picker;
+        if (!otherChosen) return picker;
 
         return (
           <div className="space-y-3">
@@ -224,10 +275,12 @@ export default function DynamicForm({
               required
               icon={ICONS[key]}
               autoFocus
+              error={allErrors[key]}
               value={otherText[key] || ''}
               onChange={(event) => {
                 setOtherText((current) => ({ ...current, [key]: cleanWhileTyping(field, event.target.value) }));
                 setErrors((current) => ({ ...current, [key]: undefined }));
+                markFixed(key);
               }}
               onBlur={() => checkOnLeave(field)}
             />

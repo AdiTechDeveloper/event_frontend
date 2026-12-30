@@ -6,6 +6,7 @@ import { findQrToken } from '../../lib/normalize';
 import { formatDateTime, mediaUrl, money } from '../../lib/format';
 import { Button, Card, EmptyState, PageLoader, cx } from '../../components/ui';
 import DynamicForm from '../../components/DynamicForm';
+import MemberGate from '../../components/MemberGate';
 import EventVisual from '../../components/EventVisual';
 import { useEventBranding } from '../../layouts/PublicLayout';
 
@@ -52,6 +53,9 @@ export default function EventPage() {
   const [notFound, setNotFound] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverErrors, setServerErrors] = useState({});
+  // "Are you a member?" step: null until answered, then { member, name, prefill } or { member: false }
+  const [memberCheck, setMemberCheck] = useState(null);
+  const [visitor, setVisitor] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +67,7 @@ export default function EventPage() {
         if (!active) return;
         setEvent(result.event?.id || result.event?.slug ? result.event : null);
         setFields(result.fields);
+        setMemberCheck(result.memberCheck);
       })
       .catch(() => active && setNotFound(true))
       .finally(() => active && setLoading(false));
@@ -171,8 +176,30 @@ export default function EventPage() {
                 </div>
 
                 <div className="p-5 sm:p-8">
-                  {open ? (
+                  {open && memberCheck?.enabled && !visitor ? (
+                    <MemberGate
+                      slug={slug}
+                      question={memberCheck.question}
+                      onMember={(found) => setVisitor({ member: true, ...found })}
+                      onGuest={(info) => setVisitor({ member: false, ...info })}
+                    />
+                  ) : open ? (
+                    <>
+                      {visitor?.member && (
+                        <div className="mb-6 rounded-2xl bg-emerald-50 px-4 py-4 text-sm text-emerald-800 ring-1 ring-emerald-100">
+                          <p className="font-bold">Welcome, {visitor.name}!</p>
+                          <p className="mt-0.5">Your details are filled in. Please check them and tap Register.</p>
+                        </div>
+                      )}
+                      {visitor && !visitor.member && visitor.notice && (
+                        <div className="mb-6 rounded-2xl bg-amber-50 px-4 py-4 text-sm text-amber-800 ring-1 ring-amber-100">{visitor.notice}</div>
+                      )}
                     <DynamicForm
+                      key={visitor ? `${visitor.member ? 'member' : 'guest'}-${visitor.mobile || ''}` : 'form'}
+                      initialValues={visitor?.member ? visitor.prefill : visitor?.mobile ? { mobile: visitor.mobile } : {}}
+                      hiddenKeys={visitor?.member ? memberCheck?.hide_fields || [] : []}
+                      fixedValues={visitor?.member ? memberCheck?.answers || {} : {}}
+                      readOnlyKeys={visitor?.member ? ['mobile'] : []}
                       fields={fields}
                       onSubmit={submit}
                       submitting={submitting}
@@ -189,6 +216,19 @@ export default function EventPage() {
                           : null
                       }
                     />
+                      {memberCheck?.enabled && visitor && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVisitor(null);
+                            setServerErrors({});
+                          }}
+                          className="mx-auto mt-3 flex h-11 items-center px-4 text-sm font-semibold text-ink-500 hover:text-ink-800"
+                        >
+                          {visitor.member ? 'Not you? Start again' : 'Change my answer'}
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <EmptyState icon={Lock} className="py-8" title="Registrations are closed" text="This event is not accepting new registrations right now." />
                   )}

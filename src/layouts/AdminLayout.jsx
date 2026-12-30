@@ -10,6 +10,7 @@ import {
   LogOut,
   MapPin,
   Palette,
+  UsersRound,
   Menu,
   QrCode,
   ScanLine,
@@ -69,6 +70,7 @@ export default function AdminLayout() {
       { to: `${base}/scans`, label: 'Scan log', icon: ScanLine, show: can('dashboard.view') },
       { to: `${base}/form`, label: 'Registration form', icon: ListChecks, show: can('events.manage') },
       { to: `${base}/certificate`, label: 'Certificate', icon: Award, show: can('certificates.manage') },
+         { to: `${base}/members`, label: 'Members', icon: UsersRound, show: can('events.manage') },
       { to: `${base}/branding`, label: 'Branding and WhatsApp', icon: Palette, show: can('events.manage') },
       { to: `${base}/settings`, label: 'Event settings', icon: Settings, show: can('events.manage') },
     ].filter((item) => item.show)

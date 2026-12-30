@@ -38,8 +38,14 @@ export const publicApi = {
     ]);
     const base = asItem(eventPayload, 'event') || {};
     const fromForm = formPayload?.event || {};
-    return { event: { ...base, ...fromForm }, fields: formPayload ? asList(formPayload, 'fields', 'form_fields') : [] };
+    return {
+      event: { ...base, ...fromForm },
+      fields: formPayload ? asList(formPayload, 'fields', 'form_fields') : [],
+      // "Are you a member?" step, or null
+      memberCheck: formPayload?.member_check || null,
+    };
   },
+  memberLookup: (slug, mobile) => data(api.post(`/events/${slug}/member-lookup`, { mobile }, { silent: true })),
 };
 
 /* ------------------------------------------------------------------ */
@@ -108,6 +114,14 @@ export const adminApi = {
   // Look of the public pages, second logo and the WhatsApp thank-you message
   branding: (eventId, config) => data(api.get(`${ev(eventId)}/branding`, config)),
   saveBranding: (eventId, body) => data(api.put(`${ev(eventId)}/branding`, body)),
+  memberSettings: (eventId) => data(api.get(`${ev(eventId)}/member-check`)),
+  saveMemberSettings: (eventId, body) => data(api.put(`${ev(eventId)}/member-check`, body)),
+  members: (eventId, params) => data(api.get(`${ev(eventId)}/members`, { params })),
+  addMember: (eventId, body) => data(api.post(`${ev(eventId)}/members`, body)),
+  updateMember: (eventId, memberId, body) => data(api.put(`${ev(eventId)}/members/${memberId}`, body)),
+  deleteMember: (eventId, memberId) => data(api.delete(`${ev(eventId)}/members/${memberId}`)),
+  deleteAllMembers: (eventId) => data(api.delete(`${ev(eventId)}/members`)),
+  importMembers: (eventId, rows) => data(api.post(`${ev(eventId)}/members/import`, { rows })),
   uploadPartnerLogo: (eventId, file) => {
     const formData = new FormData();
     formData.append('partner_logo', file);

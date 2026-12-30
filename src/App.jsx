@@ -26,6 +26,7 @@ import FormBuilder from './pages/admin/FormBuilder';
 import Certificate from './pages/admin/Certificate';
 import Team from './pages/admin/Team';
 import Branding from './pages/admin/Branding';
+import Members from './pages/admin/Members';
 
 import Scanner from './pages/scanner/Scanner';
 
@@ -38,7 +39,7 @@ export default function App() {
       {/* Public site and attendee portal */}
       <Route element={<PublicLayout />}>
         {/* <Route index element={<EventsList />} /> */}
-                <Route index element={HOME_REDIRECT ? <Navigate to={HOME_REDIRECT} replace /> : <EventsList />} />
+        <Route index element={HOME_REDIRECT ? <Navigate to={HOME_REDIRECT} replace /> : <EventsList />} />
         <Route path="events" element={HOME_REDIRECT ? <Navigate to={HOME_REDIRECT} replace /> : <EventsList />} />
         <Route path="events/:slug" element={<EventPage />} />
         <Route path="ticket/:token" element={<TicketPage />} />
@@ -133,10 +134,10 @@ export default function App() {
               </RequirePermission>
             }
           />
-  
+
           <Route
             path="scans"
-            element={ 
+            element={
               <RequirePermission permission="dashboard.view">
                 <Scans />
               </RequirePermission>
@@ -155,6 +156,14 @@ export default function App() {
             element={
               <RequirePermission permission="certificates.manage">
                 <Certificate />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="members"
+            element={
+              <RequirePermission permission="events.manage">
+                <Members />
               </RequirePermission>
             }
           />
