@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, BadgeCheck, Smartphone, UserPlus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, Smartphone, Ticket, UserPlus } from 'lucide-react';
 import { publicApi } from '../api/endpoints';
 import { Button, Input } from './ui';
 
@@ -13,6 +14,8 @@ export default function MemberGate({ slug, question, onMember, onGuest }) {
   const [mobile, setMobile] = useState('');
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  // Set when this number is already registered for the event
+  const [registered, setRegistered] = useState('');
 
   const check = async (event) => {
     event.preventDefault();
@@ -28,6 +31,11 @@ export default function MemberGate({ slug, question, onMember, onGuest }) {
 
     try {
       const result = await publicApi.memberLookup(slug, digits);
+
+      if (result?.already_registered) {
+        setRegistered(result.message || 'You have already registered with this mobile number.');
+        return;
+      }
 
       if (result?.found) {
         onMember({ mobile: digits, name: result.name, prefill: result.prefill || {} });
@@ -53,6 +61,36 @@ export default function MemberGate({ slug, question, onMember, onGuest }) {
             No
           </Button>
         </div>
+      </div>
+    );
+  }
+
+  if (registered) {
+    return (
+      <div className="text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <CircleCheck className="h-7 w-7" />
+        </span>
+        <p className="mt-4 font-display text-xl text-ink-900 sm:text-2xl">Already registered</p>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-ink-500">{registered}</p>
+
+        <Link
+          to={`/my/login?event=${encodeURIComponent(slug)}`}
+          className="mt-6 inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-6 text-base font-bold text-white shadow-sm transition hover:bg-brand-700"
+        >
+          <Ticket className="h-5 w-5" /> See my pass
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRegistered('');
+            setMobile('');
+          }}
+          className="mx-auto mt-3 flex h-11 items-center gap-2 px-4 text-sm font-semibold text-ink-500 hover:text-ink-800"
+        >
+          <ArrowLeft className="h-4 w-4" /> Use another number
+        </button>
       </div>
     );
   }
